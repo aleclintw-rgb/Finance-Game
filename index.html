@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>理財事件卡｜線上抽卡器 v5.3c（期貨分數更新 + 微調骰子位置）</title>
+  <style>
+    :root{ --bg:#0f172a; --panel:#111827; --panel2:#1f2937; --text:#f8fafc; --muted:#cbd5e1; }
+    *{ box-sizing:border-box; }
+    body{ margin:0; padding:24px; font-family: ui-sans-serif, -apple-system, "Segoe UI","Noto Sans TC","Microsoft JhengHei", Roboto, Helvetica, Arial, sans-serif; color:var(--text); background: radial-gradient(1200px 800px at 10% 10%, #0b1220, #0a0f1d) fixed; }
+    .app{ max-width:1024px; margin:0 auto; }
+    header h1{ margin:0 0 6px 0; font-size:26px; }
+    header p{ margin:0 0 16px 0; color:var(--muted); }
+    .panel{ background: linear-gradient(180deg, var(--panel), var(--panel2)); border:1px solid #263043; border-radius:16px; padding:16px; box-shadow: 0 10px 30px #0006; }
+    .controls{ display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px; align-items:center; }
+    button,.btn{ border:1px solid #2f3a55; background:#0b1220; color:var(--text); padding:10px 14px; border-radius:12px; cursor:pointer; font-size:15px; transition: transform .05s ease; user-select:none; }
+    button.primary{ background:linear-gradient(180deg, #22c55e, #16a34a); border-color:#16a34a; color:#04120a; font-weight:700; }
+    button.blue{ background:linear-gradient(180deg, #60a5fa, #3b82f6); border-color:#2563eb; color:#071225; font-weight:700; }
+    button:hover{ transform: translateY(-1px); }
+    .checkbox{ display:flex; gap:8px; align-items:center; color:#94a3b8; }
+    .grid{ display:grid; grid-template-columns: 1fr; gap:16px; }
+    @media (min-width: 980px){ .grid{ grid-template-columns: 1fr 1fr; } }
+    textarea{ width:100%; min-height:340px; resize:vertical; background:#0b1220; color:#fff; border:1px solid #2f3a55; border-radius:12px; padding:12px; line-height:1.6; }
+    .result{ position:relative; display:flex; align-items:center; justify-content:center; min-height:320px; border:2px solid #3b445f; border-radius:16px; background: radial-gradient(800px 500px at 80% -20%, #1b2750A0, transparent), #0b1220; text-align:center; padding:16px; }
+    .result::before{ content:""; position:absolute; inset:18px; background:rgba(255,255,255,.06); border-radius:14px; border:1px solid rgba(255,255,255,.12); pointer-events:none; }
+    .result .text{ position:relative; font-size:40px; line-height:1.2; font-weight:800; letter-spacing:.5px; color:#fff; filter: drop-shadow(0 2px 10px #0008); margin-top: 58px; }
+    .footer{ margin-top:10px; color:#94a3b8; font-size:12px; display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    .kbd{ padding:2px 6px; border:1px solid #334155; border-bottom-width:2px; border-radius:6px; font-family:ui-monospace, monospace; background:#0b1220; color:#cbd5e1; }
+    .badge{ font-size:12px; padding:6px 8px; background:#0b1220; border:1px solid #2f3a55; border-radius:999px; color:#cbd5e1; }
+    .dice-wrap{ position:absolute; right: 18px; top: 18px; width:110px; height:110px; display:flex; align-items:center; justify-content:center; background:#0b1220; border:1px solid #2f3a55; border-radius:16px; box-shadow:0 6px 20px #0007; }
+    .dice{ width:82px; height:82px; background:#fff; border-radius:14px; position:relative; box-shadow: inset 0 0 0 4px #e5e7eb, 0 6px 20px rgba(0,0,0,.35); transform: rotate(0deg); transition: transform .2s ease; }
+    .pip{ width:14px; height:14px; background:#111827; border-radius:50%; position:absolute; }
+    .c{ top:50%; left:50%; transform:translate(-50%,-50%); }
+    .tl{ top:16px; left:16px; } .tr{ top:16px; right:16px; } .bl{ bottom:16px; left:16px; } .br{ bottom:16px; right:16px; }
+    .ml{ top:50%; left:16px; transform:translateY(-50%); } .mr{ top:50%; right:16px; transform:translateY(-50%); }
+    .tm{ top:16px; left:50%; transform:translateX(-50%); } .bm{ bottom:16px; left:50%; transform:translateX(-50%); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>理財事件卡｜線上抽卡器 v5.3c（期貨分數更新 + 微調骰子位置）</h1>
+      <p>亞洲大學會計與資訊學系副教授林思賢</p>
+    </header>
+
+    <section class="panel">
+      <div class="controls">
+        <button id="drawBtn" class="primary">🎲 抽事件</button>
+        <button id="diceBtn" class="blue">🎯 擲骰（1–2跌 / 3–4平 / 5–6漲）</button>
+        <button id="resetBtn">♻️ 重置</button>
+        <button id="fullscreenBtn">⛶ 全螢幕</button>
+        <label class="checkbox"><input type="checkbox" id="noRepeat" checked>不重複抽取</label>
+        <label class="checkbox"><input type="checkbox" id="mute">靜音</label>
+        <span class="badge" id="leftBadge">剩餘：—</span>
+      </div>
+
+      <div class="grid">
+        <div class="panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong>事件清單（每行一則）</strong>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <a id="resetDefault" class="btn" href="javascript:void(0)">回復預設</a>
+              <a id="saveList" class="btn" href="javascript:void(0)">更新事件（Ctrl+Enter）</a>
+            </div>
+          </div>
+          <textarea id="eventList"></textarea>
+          <div class="footer">
+            ✅ 自動儲存；熱鍵：空白＝抽卡，R＝重置，F＝全螢幕，D＝擲骰。
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="result">
+            <div class="text" id="resultText">按「🎲 抽事件」開始</div>
+            <div class="dice-wrap" id="diceWrap" aria-hidden="true" style="opacity:.95;"><div class="dice" id="dice"></div></div>
+          </div>
+          <div class="footer">抽卡史：<span id="historyCount">0</span> 次</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // ---------- 預設事件（含期貨更新） ----------
+    const defaultEvents = [
+      "📉 股市暴跌：所有股票卡 -2 分",
+      "📈 股市狂飆：所有股票卡 +2 分",
+      "💹 科技股大漲：持有股票卡的同學額外 +1 分",
+      "📰 假新聞影響：隨機 1 組股票變 -2 分",
+      "📊 股市震盪：老師再擲一次骰子決定漲跌",
+      "📉 利率上升（債券）：債券價格下跌，持有債券 -1 分",
+      "📈 利率下降（債券）：債券價格上漲，持有債券 +1 分",
+      "⚠️ 違約風險（債券）：隨機 1 張債券卡失效（0 分）",
+      "💸 基金費用扣除：所有基金卡 -1 分",
+      "🏆 基金表現亮眼：所有基金卡 +2 分",
+      "🎁 基金分紅：持有基金卡的同學額外 +1 分",
+      "🚀 看漲選擇權到期：隨機抽一人持有的選擇權 +3 分",
+      "🛡️ 看跌選擇權獲利：市場下跌時，持有選擇權的同學 +2 分",
+      "⌛ 選擇權失效：隨機 1 張選擇權卡失效（0 分）",
+      "📉 期貨保證金追加：持有期貨的同學 -2 分",
+      "📈 期貨槓桿獲利：持有期貨的同學 +5 分",
+      "🧮 期貨到期結算：擲骰決定（1–2：-4 分；3–4：0 分；5–6：+4 分）",
+      "🪙 加密貨幣暴漲：有加密貨幣卡的翻倍，否則不變",
+      "💀 加密貨幣倒閉：所有加密貨幣卡歸零（0 分）",
+      "🌪️ 金融風暴：所有資產 -1 分",
+      "🏛️ 政策利多：所有投資組別 +20%"
+    ];
+
+    // ---------- 狀態 / DOM ----------
+    let pool = [], history = [];
+    const $ = sel => document.querySelector(sel);
+    const eventList = $("#eventList"), resultText = $("#resultText"), leftBadge = $("#leftBadge"), historyCount = $("#historyCount"), muteCheckbox = $("#mute");
+    const diceEl = $("#dice"), diceWrap = $("#diceWrap");
+
+    // ---------- 音效 ----------
+    let audioCtx = null;
+    function getAudio(){ if(!audioCtx){ audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } if(audioCtx.state==="suspended"){ audioCtx.resume(); } return audioCtx; }
+    function playBeep(type="tick"){ if(muteCheckbox.checked) return; const ctx=getAudio(); const o=ctx.createOscillator(), g=ctx.createGain(); o.connect(g); g.connect(ctx.destination); const now=ctx.currentTime;
+      if(type==="tick"){ o.type="square"; o.frequency.setValueAtTime(900,now); g.gain.setValueAtTime(0.0001,now); g.gain.exponentialRampToValueAtTime(0.12,now+0.005); g.gain.exponentialRampToValueAtTime(0.0001,now+0.06); o.start(now); o.stop(now+0.07); }
+      else { o.type="triangle"; o.frequency.setValueAtTime(880,now); g.gain.setValueAtTime(0.0001,now); g.gain.exponentialRampToValueAtTime(0.18,now+0.01); g.gain.exponentialRampToValueAtTime(0.0001,now+0.35); o.start(now); o.stop(now+0.4); } }
+
+    // ---------- 基本函式 ----------
+    function setResult(t){ resultText.textContent = t; }
+    function getListFromTextarea(){ return eventList.value.split(/\r?\n/).map(s=>s.trim()).filter(s=>s.length>0); }
+    function saveToLocal(){ localStorage.setItem("finance_event_list", eventList.value); }
+    function loadFromLocal(){ const saved=localStorage.getItem("finance_event_list"); eventList.value = saved && saved.trim().length ? saved : defaultEvents.join("\n"); }
+    function buildPoolFromList(){ pool = getListFromTextarea().slice(); updateLeftBadge(); }
+    function updateLeftBadge(){ leftBadge.textContent = "剩餘：" + pool.length; }
+    function updateHistory(){ historyCount.textContent = history.length; }
+
+    // ---------- 骰子 ----------
+    function clearDice(){ diceEl.innerHTML=""; }
+    function drawPip(cls){ const d=document.createElement('div'); d.className="pip "+cls; diceEl.appendChild(d); }
+    function drawFace(n){
+      clearDice();
+      diceEl.style.transform="rotate("+ (Math.random()*20-10) +"deg)";
+      if(n===1){drawPip('c');}
+      if(n===2){drawPip('tl');drawPip('br');}
+      if(n===3){drawPip('tl');drawPip('c');drawPip('br');}
+      if(n===4){drawPip('tl');drawPip('tr');drawPip('bl');drawPip('br');}
+      if(n===5){drawPip('tl');drawPip('tr');drawPip('c');drawPip('bl');drawPip('br');}
+      if(n===6){drawPip('tl');drawPip('ml');drawPip('bl');drawPip('tr');drawPip('mr');drawPip('br');}
+    }
+    let diceAnimating=false;
+    function animateDice(finalN, onStop){
+      if(diceAnimating) return; diceAnimating=true;
+      let ticks=14+Math.floor(Math.random()*8), i=0;
+      const timer=setInterval(()=>{
+        const r=Math.floor(Math.random()*6)+1;
+        drawFace(r); playBeep("tick"); i++;
+        if(i>=ticks){ clearInterval(timer); setTimeout(()=>{ drawFace(finalN); playBeep("final"); diceAnimating=false; onStop&&onStop(); },120); }
+      },90);
+    }
+
+    // ---------- 抽卡動畫（跑馬燈） ----------
+    let isAnimating=false;
+    function animateDraw(finalItem){
+      const list=getListFromTextarea(); if(list.length===0){ setResult("請先輸入至少一則事件"); return; }
+      if(isAnimating) return; isAnimating=true;
+      let spins=22+Math.floor(Math.random()*12), i=0;
+      const interval=setInterval(()=>{
+        const idx=Math.floor(Math.random()*list.length);
+        setResult(list[idx]); playBeep("tick"); i++;
+        if(i>=spins){ clearInterval(interval); setTimeout(()=>{ setResult(finalItem); playBeep("final"); isAnimating=false; },120); }
+      },90);
+    }
+
+    function drawItem(noRepeat=true){
+      if(noRepeat){
+        if(pool.length===0){ setResult("事件池已用完，請重置"); return; }
+        const idx=Math.floor(Math.random()*pool.length);
+        const item=pool.splice(idx,1)[0]; // 移除抽到的
+        history.push(item);
+        animateDraw(item);
+        updateLeftBadge(); // ✅ 不重建池
+        updateHistory();
+      }else{
+        const list=getListFromTextarea(); if(list.length===0){ setResult("請先輸入至少一則事件"); return; }
+        const idx=Math.floor(Math.random()*list.length); const item=list[idx];
+        history.push(item); animateDraw(item); updateHistory();
+      }
+    }
+
+    // ---------- 擲骰（視覺＋文字一致） ----------
+    function rollDice(){
+      const n=Math.floor(Math.random()*6)+1;
+      let outcome=""; if(n<=2) outcome="📉 大跌：股票 -2 分 / 投資 -50%"; else if(n<=4) outcome="😐 持平：股票 0 分 / 投資 0%"; else outcome="🚀 大漲：股票 +2 分 / 投資 +50%";
+      animateDice(n, ()=>{ setResult("🎯 擲出 "+n+"： "+outcome); });
+    }
+
+    function resetAll(){ history=[]; loadFromLocal(); buildPoolFromList(); updateHistory(); setResult("已重置事件池，準備抽卡 🎲"); clearDice(); drawFace(6); }
+    function toggleFullscreen(){ const el=document.documentElement; if(!document.fullscreenElement){ el.requestFullscreen?.(); } else{ document.exitFullscreen?.(); } }
+
+    // ---------- 初始化與事件 ----------
+    loadFromLocal(); buildPoolFromList(); updateHistory(); setResult("按「🎲 抽事件」開始"); drawFace(6);
+    $("#drawBtn").addEventListener("click", ()=>{ drawItem($("#noRepeat").checked); });
+    $("#diceBtn").addEventListener("click", rollDice);
+    $("#resetBtn").addEventListener("click", resetAll);
+    $("#fullscreenBtn").addEventListener("click", toggleFullscreen);
+    $("#saveList").addEventListener("click", ()=>{ saveToLocal(); buildPoolFromList(); setResult("已更新事件清單 ✅"); });
+    $("#resetDefault").addEventListener("click", ()=>{ eventList.value = defaultEvents.join("\n"); saveToLocal(); buildPoolFromList(); setResult("已回復預設事件 ✅"); });
+    eventList.addEventListener("keydown",(e)=>{ if(e.ctrlKey&&e.key==="Enter"){ saveToLocal(); buildPoolFromList(); setResult("已更新事件清單 ✅"); } });
+    window.addEventListener("keydown",(e)=>{
+      if(e.code==="Space"){ e.preventDefault(); $("#drawBtn").click(); }
+      if(e.key.toLowerCase()==="r"){ $("#resetBtn").click(); }
+      if(e.key.toLowerCase()==="f"){ $("#fullscreenBtn").click(); }
+      if(e.key.toLowerCase()==="d"){ $("#diceBtn").click(); }
+    });
+  </script>
+</body>
+</html>
